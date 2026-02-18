@@ -1,0 +1,128 @@
+@startuml RAG Bot Sequence Diagram
+
+title Последовательность обработки вопроса в RAG-боте
+
+actor "Пользователь" as user
+participant "API Server\n(FastAPI)" as api
+participant "RAG Bot" as bot
+participant "Document Loader" as loader
+participant "Text Splitter" as splitter
+participant "FAISS Vector Store" as faiss
+participant "OpenAI Embeddings" as embeddings
+participant "Retriever" as retriever
+participant "GPT-3.5 Turbo" as gpt
+
+== Инициализация (один раз при старте) ==
+
+api -> bot: initialize()
+activate bot
+
+bot -> loader: load_documents()
+activate loader
+loader -> loader: read knowledge_base/*.md
+loader --> bot: documents[]
+deactivate loader
+
+bot -> splitter: split_documents(documents)
+activate splitter
+splitter -> splitter: chunk_size=1000\nchunk_overlap=200
+splitter --> bot: chunks[]
+deactivate splitter
+
+bot -> embeddings: create_embeddings(chunks)
+activate embeddings
+embeddings --> bot: vectors[]
+deactivate embeddings
+
+bot -> faiss: from_documents(chunks, vectors)
+activate faiss
+faiss -> faiss: build index
+faiss --> bot: vectorstore
+deactivate faiss
+
+bot -> bot: setup_qa_chain()
+bot --> api: initialized
+deactivate bot
+
+== Обработка запроса пользователя ==
+
+user -> api: POST /ask\n{"question": "..."}
+activate api
+
+api -> bot: ask(question)
+activate bot
+
+bot -> retriever: search(question)
+activate retriever
+
+retriever -> embeddings: embed_query(question)
+activate embeddings
+embeddings --> retriever: query_vector
+deactivate embeddings
+
+retriever -> faiss: similarity_search(query_vector, k=3)
+activate faiss
+faiss -> faiss: vector similarity
+faiss --> retriever: top_3_documents
+deactivate faiss
+
+retriever --> bot: relevant_docs[]
+deactivate retriever
+
+bot -> bot: format_prompt(question, relevant_docs)
+
+bot -> gpt: generate(prompt)
+activate gpt
+note right
+  Промпт содержит:
+  - Инструкции для бота
+  - Контекст из документов
+  - Вопрос пользователя
+end note
+gpt -> gpt: generate answer\ntemperature=0
+gpt --> bot: answer
+deactivate gpt
+
+bot -> bot: extract_sources(relevant_docs)
+
+bot --> api: {answer, sources[]}
+deactivate bot
+
+api --> user: JSON response\n{answer, sources}
+deactivate api
+
+== Обработка вопроса вне базы знаний ==
+
+user -> api: POST /ask\n{"question": "Какая погода?"}
+activate api
+
+api -> bot: ask("Какая погода?")
+activate bot
+
+bot -> retriever: search("Какая погода?")
+activate retriever
+
+retriever -> faiss: similarity_search(...)
+activate faiss
+faiss --> retriever: low_similarity_docs
+deactivate faiss
+
+retriever --> bot: irrelevant_docs[]
+deactivate retriever
+
+bot -> gpt: generate(prompt + irrelevant_context)
+activate gpt
+note right
+  GPT анализирует контекст
+  и понимает, что информации нет
+end note
+gpt --> bot: "Извините, нет информации"
+deactivate gpt
+
+bot --> api: {answer: "Извините...", sources}
+deactivate bot
+
+api --> user: JSON response
+deactivate api
+
+@enduml

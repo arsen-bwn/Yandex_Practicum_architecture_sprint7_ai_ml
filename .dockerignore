@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Documentation
+README.md
+TESTING.md
+Project_template.md
+
+# Tests and examples (not needed in production)
+tests/
+examples/
+test_*.py
+demo_*.py
+capture_results.py
+
+# Environment
+.env
+.env.example
+
+# Build artifacts
+*.log
+results/
+
+# Cache (too large for copying)
+.cache/
+
+# Development
+Makefile
+docker-compose.yml
+Dockerfile
+.dockerignore

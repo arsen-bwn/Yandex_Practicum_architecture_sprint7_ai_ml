@@ -1,0 +1,27 @@
+services:
+  rag-bot:
+    build: .
+    container_name: quantumforge-rag-bot
+    ports:
+      - "8000:8000"
+    environment:
+      # Настройка кэша для локальных моделей Hugging Face
+      - HF_HOME=/app/.cache/huggingface
+      - TRANSFORMERS_CACHE=/app/.cache/huggingface
+      # Принудительная пересборка индекса (true для пересборки при запуске)
+      - FORCE_REBUILD_INDEX=false
+    volumes:
+      - ./src:/app/src
+      - ./faiss_index:/app/faiss_index
+      - ./knowledge_base:/app/knowledge_base
+      - huggingface-cache:/app/.cache/huggingface
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s  
+
+volumes:
+  huggingface-cache:
