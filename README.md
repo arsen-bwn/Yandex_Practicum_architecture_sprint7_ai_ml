@@ -1,0 +1,1 @@
+# Yandex_Practicum_architecture_sprint7_ai_ml
